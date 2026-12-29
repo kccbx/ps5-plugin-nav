@@ -1,0 +1,31 @@
+name: build-windows-exe
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install build tools
+        run: python -m pip install -r requirements-build.txt
+      - name: Build EXE
+        run: python build_exe.py
+      - name: Show EXE hash
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash -Algorithm SHA256 dist/PS5-Plugin-Nav.exe).Hash.ToLower()
+          "SHA-256: $h"
+          "SHA-256: $h" | Out-File -Encoding utf8 dist/PS5-Plugin-Nav.exe.sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PS5-Plugin-Nav-windows
+          path: |
+            dist/PS5-Plugin-Nav.exe
+            dist/PS5-Plugin-Nav.exe.sha256.txt

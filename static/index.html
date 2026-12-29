@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07101f">
+  <title>PS5 插件导航</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <span class="orb orb-one"></span>
+    <span class="orb orb-two"></span>
+    <span class="orb orb-three"></span>
+    <span class="grid-lines"></span>
+  </div>
+
+  <main class="shell">
+    <header class="hero">
+      <div class="brandmark" aria-hidden="true">
+        <span class="brand-ps">PS5</span>
+        <span class="brand-pulse"></span>
+      </div>
+      <div class="hero-copy-wrap">
+        <p class="eyebrow">PS5 HOMEBREW · LAN DISCOVERY</p>
+        <h1>插件导航</h1>
+        <p class="hero-copy">一次扫描，把同一台 PS5 上运行的插件网页后台都找出来。点卡片就能打开。</p>
+      </div>
+    </header>
+
+    <section class="scanner" aria-labelledby="scanner-title">
+      <div class="scanner-heading">
+        <div>
+          <p class="section-kicker" id="scanner-title">扫描目标</p>
+          <p class="scanner-sub">输入 PS5 的局域网 IP。只在你点击时扫描，不会在后台自动运行。</p>
+        </div>
+        <span class="local-pill"><i></i>本地直连</span>
+      </div>
+
+      <form id="scan-form" novalidate>
+        <div class="form-row">
+          <div class="field field-ip">
+            <label for="ip">PS5 的 IP 地址</label>
+            <div class="input-shell">
+              <span class="ip-prefix" aria-hidden="true">IP</span>
+              <input id="ip" name="ip" type="text" value="192.168.200.202"
+                     inputmode="decimal" autocomplete="off" autocapitalize="off"
+                     spellcheck="false" placeholder="192.168.200.202"
+                     aria-describedby="ip-hint scan-error">
+            </div>
+          </div>
+          <button type="submit" class="scan-button" id="scan-button">
+            <span class="scan-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <circle cx="10.5" cy="10.5" r="6.5"></circle>
+                <path d="m16 16 4.5 4.5"></path>
+                <path d="M10.5 7.5v6M7.5 10.5h6"></path>
+              </svg>
+            </span>
+            <span class="button-text">开始扫描</span>
+          </button>
+        </div>
+        <p id="ip-hint" class="hint">电脑和 PS5 要在同一个局域网里。默认检查 1–65535 全部端口，一次扫描约十几秒。</p>
+
+        <details class="advanced">
+          <summary>扫描范围 <span>默认全部端口</span></summary>
+          <div class="range-row">
+            <label>起始端口 <input id="start-port" type="number" min="1" max="65535" value="1" inputmode="numeric"></label>
+            <span class="range-dash">—</span>
+            <label>结束端口 <input id="end-port" type="number" min="1" max="65535" value="65535" inputmode="numeric"></label>
+            <button type="button" id="full-range" class="text-button">恢复全部端口</button>
+          </div>
+        </details>
+      </form>
+
+      <div id="scan-status" class="scan-status" role="status" aria-live="polite" hidden>
+        <div class="radar" aria-hidden="true"><span></span></div>
+        <div class="status-copy">
+          <strong id="status-title">正在扫描端口…</strong>
+          <span id="status-detail"></span>
+        </div>
+        <div class="elapsed"><span id="elapsed-seconds">0</span><small>秒</small></div>
+      </div>
+      <div id="scan-error" class="inline-error" role="alert" hidden></div>
+    </section>
+
+    <section id="idle" class="idle-panel" aria-live="polite">
+      <div class="idle-line" aria-hidden="true"></div>
+      <div class="idle-main">
+        <span class="idle-badge">准备就绪</span>
+        <h2>还没扫描，入口会出现在这里。</h2>
+        <p>PS5 上常见的 Payload Manager、Web 文件管理器、CheatRunner、ShadowMount+ Library、ViceHUD Native 等插件，只要开着网页后台就会被识别成卡片。</p>
+      </div>
+      <ol class="steps" aria-label="使用步骤">
+        <li><span>01</span><p>确认 PS5 和电脑在同一网络</p></li>
+        <li><span>02</span><p>填写 PS5 的 IP，点「开始扫描」</p></li>
+        <li><span>03</span><p>在下方结果里点击想打开的插件</p></li>
+      </ol>
+    </section>
+
+    <section id="results" class="results" hidden aria-live="polite">
+      <div class="results-head">
+        <div>
+          <p class="eyebrow">SCAN RESULT</p>
+          <h2>发现 <span id="web-count">0</span> 个网页入口</h2>
+          <p id="result-summary" class="result-summary"></p>
+        </div>
+        <button type="button" id="rescan-button" class="ghost-button">
+          <span aria-hidden="true">↻</span> 再扫一次
+        </button>
+      </div>
+
+      <div id="web-grid" class="card-grid"></div>
+
+      <details id="other-details" class="other-ports" hidden>
+        <summary>其他开放端口 <span id="other-count" class="count-badge">0</span></summary>
+        <div class="other-body">
+          <div id="other-chips" class="port-chips"></div>
+          <p>这些端口有响应，但不像是可访问的插件网页后台（可能是 API、文件传输、远程服务等），所以没有做成导航卡片。</p>
+        </div>
+      </details>
+
+      <p id="scan-meta" class="scan-meta"></p>
+    </section>
+
+    <section id="empty-state" class="empty-state" hidden aria-live="polite">
+      <div class="empty-icon" aria-hidden="true">📡</div>
+      <h2>没有发现网页入口</h2>
+      <p id="empty-detail">没有在目标地址的指定端口范围里找到 HTTP 页面。</p>
+      <ul>
+        <li>确认 PS5 已经开机，并且插件已经加载。</li>
+        <li>确认 IP 是这台 PS5 的局域网地址，电脑和 PS5 在同一网段。</li>
+        <li>有些插件只开 API 或需要先启动对应 payload，不会出现在这里。</li>
+      </ul>
+      <div id="empty-other-wrap" class="empty-other" hidden>
+        <p>不过发现了这些开放端口：</p>
+        <div id="empty-other-chips" class="port-chips"></div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>PS5 插件导航 · 本地工具</span>
+      <span>只连接你填写的地址 · 扫描结果不经过外网</span>
+    </footer>
+  </main>
+  <noscript><div class="noscript">需要启用 JavaScript 才能扫描和显示插件入口。</div></noscript>
+  <script src="/app.js"></script>
+</body>
+</html>
