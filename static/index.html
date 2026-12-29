@@ -44,9 +44,9 @@
             <label for="ip">PS5 的 IP 地址</label>
             <div class="input-shell">
               <span class="ip-prefix" aria-hidden="true">IP</span>
-              <input id="ip" name="ip" type="text" value="192.168.200.202"
+              <input id="ip" name="ip" type="text"
                      inputmode="decimal" autocomplete="off" autocapitalize="off"
-                     spellcheck="false" placeholder="192.168.200.202"
+                     spellcheck="false" placeholder="请手动输入 PS5 的 IP 地址"
                      aria-describedby="ip-hint scan-error">
             </div>
           </div>
@@ -61,7 +61,7 @@
             <span class="button-text">开始扫描</span>
           </button>
         </div>
-        <p id="ip-hint" class="hint">电脑和 PS5 要在同一个局域网里。默认检查 1–65535 全部端口，一次扫描约十几秒。</p>
+        <p id="ip-hint" class="hint">电脑和 PS5 要在同一个局域网里。IP 手动输入后会自动记住，下次打开自动填回；默认检查 1–65535 全部端口。</p>
 
         <details class="advanced">
           <summary>扫描范围 <span>默认全部端口</span></summary>

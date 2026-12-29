@@ -96,7 +96,7 @@ def validate_target(ip: str, start: int, end: int) -> tuple[str, int, int]:
     try:
         addr = str(ipaddress.IPv4Address(str(ip).strip()))
     except Exception:
-        raise ValueError("请输入有效的 IPv4 地址，例如 192.168.200.202")
+        raise ValueError("请输入有效的 IPv4 地址")
     if not (1 <= start <= end <= MAX_PORT):
         raise ValueError("端口范围无效：起始端口必须 ≤ 结束端口，且在 1–65535 之间")
     return addr, start, end

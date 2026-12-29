@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the standalone Windows console executable with PyInstaller.
+"""Build the standalone windowless Windows tray executable with PyInstaller.
 
 Usage (from the repository root, on Windows):
     python -m pip install -r requirements-build.txt
@@ -7,9 +7,9 @@ Usage (from the repository root, on Windows):
 
 Output: dist/PS5-Plugin-Nav.exe
 
-The EXE uses the console subsystem on purpose: double-clicking opens a small
-window that shows the local dashboard URL and keeps running until closed
-(Ctrl+C or the window's X button stops the local server).
+The EXE uses the Windows GUI subsystem: no console window appears. Double-click
+starts the local server, opens the browser, and places an icon in the system
+tray. Use the tray icon to reopen the page or choose "退出" to stop.
 """
 
 from __future__ import annotations
@@ -29,12 +29,14 @@ def main() -> None:
         "--noconfirm",
         "--clean",
         "--onefile",
-        "--console",
+        "--windowed",
         "--name=PS5-Plugin-Nav",
         f"--icon={ROOT / 'assets' / 'icon.ico'}",
         f"--add-data={ROOT / 'static'}{';'}static",
+        f"--add-data={ROOT / 'assets'}{';'}assets",
+        "--hidden-import=pystray._win32",
         f"--version-file={ROOT / 'version_info.txt'}",
-        str(ROOT / "app.py"),
+        str(ROOT / "desktop.py"),
     ]
     print("Running:", " ".join(args))
     subprocess.check_call(args, cwd=str(ROOT))

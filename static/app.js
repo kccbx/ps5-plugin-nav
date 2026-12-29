@@ -22,11 +22,16 @@
   let scanning = false;
   let elapsedTimer = null;
   let scanStarted = 0;
+  // v1.0.2 uses a new key so values auto-saved by older versions that had a
+  // prefilled default do not masquerade as a user-entered IP after upgrading.
+  const IP_STORAGE_KEY = "ps5nav.ip.manual";
+  try { localStorage.removeItem("ps5nav.ip"); } catch (_) { /* ignore */ }
 
-  // The input starts with the IP used during testing; a changed value is remembered locally.
+  // The IP is entered manually. A valid value is saved locally and restored next time;
+  // clearing the field removes the saved value.
   try {
-    const savedIp = localStorage.getItem("ps5nav.ip");
-    if (savedIp) ipInput.value = savedIp;
+    const savedIp = localStorage.getItem(IP_STORAGE_KEY);
+    if (savedIp && validIPv4(savedIp)) ipInput.value = savedIp.trim();
   } catch (_) { /* storage can be disabled; harmless */ }
 
   const numberFormat = new Intl.NumberFormat("zh-CN");
@@ -41,13 +46,20 @@
   function validIPv4(value) {
     const parts = value.trim().split(".");
     if (parts.length !== 4) return false;
-    return parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) <= 255);
+    return parts.every((p) => /^(0|[1-9]\d{0,2})$/.test(p) && Number(p) <= 255);
+  }
+  function rememberIp(value) {
+    try {
+      const ip = value.trim();
+      if (validIPv4(ip)) localStorage.setItem(IP_STORAGE_KEY, ip);
+      else if (!ip) localStorage.removeItem(IP_STORAGE_KEY);
+    } catch (_) { /* storage can be disabled; harmless */ }
   }
   function readTarget() {
     const ip = ipInput.value.trim();
     const start = Number(startInput.value);
     const end = Number(endInput.value);
-    if (!validIPv4(ip)) return { error: "请输入有效的 IPv4 地址，例如 192.168.200.202" };
+    if (!validIPv4(ip)) return { error: "请输入有效的 IPv4 地址" };
     if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end > 65535 || start > end) {
       return { error: "端口范围无效：起始端口必须 ≤ 结束端口，且在 1–65535 之间。" };
     }
@@ -177,7 +189,7 @@
       ipInput.focus();
       return;
     }
-    try { localStorage.setItem("ps5nav.ip", target.ip); } catch (_) { /* ignore */ }
+    rememberIp(target.ip);
     scanning = true;
     scanButton.disabled = true;
     scanButton.classList.add("is-scanning");
@@ -225,5 +237,7 @@
     endInput.value = "65535";
     clearError();
   });
+  ipInput.addEventListener("input", () => rememberIp(ipInput.value));
+  ipInput.addEventListener("blur", () => rememberIp(ipInput.value));
   [ipInput, startInput, endInput].forEach((el) => el.addEventListener("input", clearError));
 })();
