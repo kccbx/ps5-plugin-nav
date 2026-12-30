@@ -433,7 +433,11 @@ class Handler(BaseHTTPRequestHandler):
 
 class ReusableThreadingHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
-    allow_reuse_address = True
+    # On Windows SO_REUSEADDR lets a second process bind the same address and
+    # port as an already-running instance, making requests go to either copy.
+    # Keep the default strict binding there so create_server really picks the
+    # next free port when an older PS5 Plugin Navigator is still running.
+    allow_reuse_address = os.name != "nt"
 
 
 def create_server(host: str, preferred_port: int):
