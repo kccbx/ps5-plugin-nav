@@ -22,6 +22,7 @@
   let scanning = false;
   let elapsedTimer = null;
   let scanStarted = 0;
+  let freshScanCompleted = false;
   // v1.0.2 uses a new key so values auto-saved by older versions that had a
   // prefilled default do not masquerade as a user-entered IP after upgrading.
   const IP_STORAGE_KEY = "ps5nav.ip.manual";
@@ -136,7 +137,7 @@
     return card;
   }
 
-  function renderResults(data) {
+  function renderResults(data, restored = false) {
     idlePanel.hidden = true;
     results.hidden = false;
     emptyState.hidden = true;
@@ -154,7 +155,11 @@
     } else {
       otherDetails.hidden = true;
     }
-    $("scan-meta").textContent = `扫描完成于 ${new Date(data.finished_at).toLocaleString("zh-CN", { hour12: false })} · 每个入口都在新标签页打开`;
+    const finishedAt = new Date(data.finished_at).toLocaleString("zh-CN", { hour12: false });
+    $("scan-meta").textContent = restored
+      ? `已保留上次扫描结果 · 扫描完成于 ${finishedAt} · 本次打开未重新扫描，点「再扫一次」可刷新`
+      : `扫描完成于 ${finishedAt} · 每个入口都在新标签页打开`;
+    results.classList.toggle("is-restored", restored);
     if (!data.web.length) renderEmpty(data);
   }
 
@@ -212,7 +217,8 @@
       let data;
       try { data = await response.json(); } catch (_) { throw new Error("本地服务返回了无法识别的内容"); }
       if (!response.ok || !data.ok) throw new Error(data.error || "扫描失败");
-      renderResults(data);
+      freshScanCompleted = true;
+      renderResults(data, false);
     } catch (err) {
       idlePanel.hidden = false;
       showError(err && err.message ? `扫描失败：${err.message}` : "扫描失败，请确认本地服务还在运行。");
@@ -240,4 +246,18 @@
   ipInput.addEventListener("input", () => rememberIp(ipInput.value));
   ipInput.addEventListener("blur", () => rememberIp(ipInput.value));
   [ipInput, startInput, endInput].forEach((el) => el.addEventListener("input", clearError));
+
+  // Show the last successful scan saved by the local server, without touching
+  // the network. Only an explicit button click starts a new scan.
+  async function restoreLastScan() {
+    try {
+      const response = await fetch("/api/last-scan", { cache: "no-store" });
+      if (!response.ok) return;
+      const payload = await response.json();
+      if (!scanning && !freshScanCompleted && payload && payload.ok && payload.result) {
+        renderResults(payload.result, true);
+      }
+    } catch (_) { /* no saved result or local service temporarily unavailable */ }
+  }
+  restoreLastScan();
 })();

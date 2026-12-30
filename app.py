@@ -14,8 +14,10 @@ import gzip
 import html
 import ipaddress
 import json
+import os
 import re
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -36,6 +38,73 @@ SCAN_TIMEOUT = 0.22
 SCAN_CONCURRENCY = 1200
 HTTP_TIMEOUT = 1.6
 MAX_HTTP_BYTES = 2_000_000
+CACHE_VERSION = 1
+
+
+def data_directory() -> Path:
+    """Return the per-user folder for local app data, with safe fallbacks."""
+    candidates = []
+    for key in ("LOCALAPPDATA", "APPDATA"):
+        base = os.environ.get(key)
+        if base:
+            candidates.append(Path(base) / "PS5PluginNav")
+    candidates.append(Path(tempfile.gettempdir()) / "PS5PluginNav")
+    for path in candidates:
+        try:
+            path.mkdir(parents=True, exist_ok=True)
+            return path
+        except OSError:
+            continue
+    return Path(tempfile.gettempdir())
+
+
+CACHE_DIR = data_directory()
+LAST_SCAN_FILE = CACHE_DIR / "last_scan.json"
+
+
+def save_last_scan(result: dict) -> bool:
+    """Atomically save the latest successful scan on this computer."""
+    tmp_name = None
+    try:
+        fd, tmp_name = tempfile.mkstemp(prefix="last_scan.", suffix=".tmp", dir=str(CACHE_DIR))
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"version": CACHE_VERSION, "result": result}, f, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, LAST_SCAN_FILE)
+        return True
+    except (OSError, TypeError, ValueError):
+        if tmp_name:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+        return False
+
+
+def load_last_scan() -> dict | None:
+    """Return the last saved scan if it is present and structurally valid."""
+    try:
+        with LAST_SCAN_FILE.open("r", encoding="utf-8") as f:
+            cached = json.load(f)
+        if not isinstance(cached, dict) or cached.get("version") != CACHE_VERSION:
+            return None
+        result = cached.get("result")
+        if not isinstance(result, dict) or result.get("ok") is not True:
+            return None
+        if not isinstance(result.get("ip"), str) or not isinstance(result.get("web"), list):
+            return None
+        if not isinstance(result.get("other_open_ports"), list):
+            return None
+        for key in ("scanned_ports", "web_count", "elapsed_ms", "open_port_count",
+                    "start_port", "end_port"):
+            if not isinstance(result.get(key), int) or isinstance(result.get(key), bool):
+                return None
+        if not isinstance(result.get("finished_at"), str) or not result["finished_at"]:
+            return None
+        return result
+    except (OSError, ValueError, TypeError):
+        return None
 
 # Friendly names for PS5 homebrew web services commonly seen in the wild.
 # Matching is by port *and* a title keyword, so a different service that
@@ -332,7 +401,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, data, ctype)
             return
         if path == "/api/health":
-            self._json(200, {"ok": True, "service": "ps5-plugin-nav", "version": "1.0"})
+            self._json(200, {"ok": True, "service": "ps5-plugin-nav", "version": "1.0.3"})
+            return
+        if path == "/api/last-scan":
+            self._json(200, {"ok": True, "result": load_last_scan()})
             return
         self._json(404, {"ok": False, "error": "没有这个页面"})
 
@@ -350,6 +422,7 @@ class Handler(BaseHTTPRequestHandler):
             start = int(data.get("start", 1))
             end = int(data.get("end", MAX_PORT))
             result = scan_ps5(ip, start, end)
+            save_last_scan(result)
             self._json(200, result)
         except ValueError as exc:
             self._json(400, {"ok": False, "error": str(exc)})
